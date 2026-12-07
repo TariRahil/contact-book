@@ -16,7 +16,3 @@ Thumbs.db
 # Environment variables
 .env
 .env.*
-
-# Sensitive configuration
-application-local.properties
-application-local.yml
