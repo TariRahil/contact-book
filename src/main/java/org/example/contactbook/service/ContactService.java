@@ -7,6 +7,7 @@ import org.example.contactbook.entity.Contact;
 import org.example.contactbook.entity.PhoneNumber;
 import org.example.contactbook.exception.ContactNotFoundException;
 import org.example.contactbook.exception.InvalidPhoneNumberException;
+import org.example.contactbook.exception.MultiplePrimaryPhoneNumberException;
 import org.example.contactbook.mapper.ContactMapper;
 import org.example.contactbook.repository.ContactRepository;
 import org.springframework.stereotype.Service;
@@ -28,6 +29,8 @@ public class ContactService {
     }
 
     public ContactResponse save(ContactRequest request) {
+        validatePrimaryPhoneNumber(request);
+
         Contact contact = contactMapper.toEntity(request);
 
         Contact savedContact = contactRepository.save(contact);
@@ -60,8 +63,11 @@ public class ContactService {
 
     @Transactional
     public ContactResponse update(Long id, ContactRequest request) {
+
         Contact contact = contactRepository.findById(id)
                 .orElseThrow(() -> new ContactNotFoundException(id));
+
+        validatePrimaryPhoneNumber(request);
 
         contact.setFirstName(request.firstName());
         contact.setLastName(request.lastName());
@@ -108,5 +114,19 @@ public class ContactService {
                                                 && !retainedPhoneNumberIds.contains(newPhoneNumber.getId()));
 
         return contactMapper.toResponse(contactRepository.save(contact));
+    }
+
+    private void validatePrimaryPhoneNumber(ContactRequest request) {
+        if (request.phoneNumbers() == null || request.phoneNumbers().isEmpty()) {
+            return;
+        }
+
+        long primaryPhoneNumberCount = request.phoneNumbers().stream()
+                .filter(PhoneNumberRequest::primary)
+                .count();
+
+        if (primaryPhoneNumberCount > 1) {
+            throw new MultiplePrimaryPhoneNumberException();
+        }
     }
 }
