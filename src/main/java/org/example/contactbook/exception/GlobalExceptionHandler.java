@@ -39,7 +39,7 @@ public class GlobalExceptionHandler {
         response.put("timestamp", LocalDate.now());
         response.put("status", HttpStatus.BAD_REQUEST.value());
         response.put("error", "Bad Request");
-        response.put("message", "Validation Failed");
+        response.put("message", ex.getMessage());
         response.put("path", request.getRequestURI());
         response.put("ValidationErrors", validationErrors);
 
@@ -59,7 +59,7 @@ public class GlobalExceptionHandler {
             response.put("timestamp", LocalDate.now());
             response.put("status", HttpStatus.NOT_FOUND.value());
             response.put("error", "Not Found");
-            response.put("message", "Contact Not Found");
+            response.put("message", ex.getMessage());
             response.put("path", request.getRequestURI());
 
             return ResponseEntity
@@ -81,6 +81,23 @@ public class GlobalExceptionHandler {
         response.put("path", request.getRequestURI());
 
         return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(response);
+    }
+
+    @ExceptionHandler(MultiplePrimaryPhoneNumberException.class)
+    public ResponseEntity<Map<String ,Object>> handleMultiplePrimaryPhoneNumberException(
+            MultiplePrimaryPhoneNumberException ex,
+            HttpServletRequest request) {
+        Map<String, Object> response = new LinkedHashMap<>();
+
+        response.put("timestamp", LocalDate.now());
+        response.put("status", HttpStatus.BAD_REQUEST.value());
+        response.put("error", "Bad Request");
+        response.put("message", ex.getMessage());
+        response.put("path", request.getRequestURI());
+
+        return  ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
                 .body(response);
     }
