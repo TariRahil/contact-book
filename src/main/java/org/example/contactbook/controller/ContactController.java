@@ -6,6 +6,7 @@ import org.example.contactbook.dto.contact.ContactResponse;
 import org.example.contactbook.service.ContactService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import tools.jackson.databind.JsonNode;
 
 import java.util.List;
 
@@ -24,7 +25,8 @@ public class ContactController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ContactResponse create(@Valid @RequestBody ContactRequest request) {
+    public ContactResponse create(
+            @Valid @RequestBody ContactRequest request) {
         return contactService.save(request);
     }
 
@@ -34,18 +36,29 @@ public class ContactController {
     }
 
     @GetMapping("/{id}")
-    public ContactResponse findById(@PathVariable Long id) {
+    public ContactResponse findById(
+            @PathVariable Long id) {
         return contactService.findById(id);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteById(@PathVariable Long id) {
+    public void deleteById(
+            @PathVariable Long id) {
         contactService.deleteById(id);
     }
 
     @PutMapping("/{id}")
-    public ContactResponse update(@PathVariable Long id, @Valid @RequestBody ContactRequest request) {
+    public ContactResponse update(
+            @PathVariable Long id,
+            @Valid @RequestBody ContactRequest request) {
         return contactService.update(id, request);
+    }
+
+    @PatchMapping("{id}")
+    public ContactResponse partialUpdate(
+            @PathVariable Long id,
+            @Valid @RequestBody JsonNode changes) {
+        return contactService.partialUpdate(id, changes);
     }
 }

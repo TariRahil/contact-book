@@ -10,8 +10,11 @@ import org.example.contactbook.exception.InvalidPhoneNumberException;
 import org.example.contactbook.exception.MultiplePrimaryPhoneNumberException;
 import org.example.contactbook.mapper.ContactMapper;
 import org.example.contactbook.repository.ContactRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.JsonNode;
 
 import java.util.*;
 
@@ -23,7 +26,8 @@ public class ContactService {
     private final ContactRepository contactRepository;
     private final ContactMapper contactMapper;
 
-    public ContactService(ContactRepository contactRepository, ContactMapper contactMapper) {
+    public ContactService(ContactRepository contactRepository,
+                          ContactMapper contactMapper) {
         this.contactRepository = contactRepository;
         this.contactMapper = contactMapper;
     }
@@ -114,6 +118,98 @@ public class ContactService {
                                                 && !retainedPhoneNumberIds.contains(newPhoneNumber.getId()));
 
         return contactMapper.toResponse(contactRepository.save(contact));
+    }
+
+    public ContactResponse partialUpdate(Long id, JsonNode changes) {
+        Contact contact = contactRepository.findById(id)
+                .orElseThrow(() -> new ContactNotFoundException(id));
+
+        if (changes == null || !changes.isObject() || changes.isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Patch body must be a non-empty JSON object"
+            );
+        }
+
+        // Reject unsupported fields
+        changes.properties().forEach(property -> {
+            String field = property.getKey();
+            if (!List.of(
+                    "firstName",
+                    "lastName",
+                    "email",
+                    "notes",
+                    "favorite")
+                    .contains(field)) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Unsupported field: "  + field
+                );
+            }
+        });
+
+        if (changes.has("firstName")) {
+            contact.setFirstName(getRequiredString(changes, "firstName", 100));
+        }
+
+        if (changes.has("lastName")) {
+            contact.setLastName(getRequiredString(changes, "lastName", 100));
+        }
+
+        if (changes.has("email")) {
+            contact.setEmail(getOptionalString(changes, "email", 255));
+        }
+
+        if (changes.has("notes")) {
+            contact.setNotes(getOptionalString(changes, "notes", 2000));
+        }
+
+        if (changes.has("favorite")) {
+            JsonNode value =  changes.get("favorite");
+
+            if (!value.isBoolean()) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Favorite must be a boolean."
+                );
+            }
+
+            contact.setFavorite(value.booleanValue());
+        }
+
+        return contactMapper.toResponse(contactRepository.save(contact));
+    }
+
+    private String getOptionalString(JsonNode changes, String field, int maxLength) {
+        JsonNode value = changes.get(field);
+
+        if (value.isNull())
+            return null;
+
+        if (!value.isString()
+            || value.stringValue().length() > maxLength) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid value for: "  + field
+            );
+        }
+
+        return value.stringValue();
+    }
+
+    private String getRequiredString(JsonNode changes, String field, int maxLength) {
+        JsonNode value = changes.get(field);
+        if (value == null
+                || !value.isString()
+                || value.stringValue().isBlank()
+                || value.stringValue().length() > maxLength) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid value for  "  + field
+            );
+        }
+
+        return value.stringValue();
     }
 
     private void validatePrimaryPhoneNumber(ContactRequest request) {
