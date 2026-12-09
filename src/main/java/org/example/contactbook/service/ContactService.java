@@ -1,5 +1,9 @@
 package org.example.contactbook.service;
 
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Size;
 import org.example.contactbook.dto.contact.ContactRequest;
 import org.example.contactbook.dto.contact.ContactResponse;
 import org.example.contactbook.dto.contact.PhoneNumberRequest;
@@ -25,11 +29,14 @@ import java.util.*;
 public class ContactService {
     private final ContactRepository contactRepository;
     private final ContactMapper contactMapper;
+    private final Validator validator;
 
     public ContactService(ContactRepository contactRepository,
-                          ContactMapper contactMapper) {
+                          ContactMapper contactMapper,
+                          Validator validator) {
         this.contactRepository = contactRepository;
         this.contactMapper = contactMapper;
+        this.validator = validator;
     }
 
     public ContactResponse save(ContactRequest request) {
@@ -157,7 +164,9 @@ public class ContactService {
         }
 
         if (changes.has("email")) {
-            contact.setEmail(getOptionalString(changes, "email", 255));
+            String email = getRequiredString(changes, "email", 255);
+            validateEmail(email);
+            contact.setEmail(email);
         }
 
         if (changes.has("notes")) {
@@ -210,6 +219,27 @@ public class ContactService {
         }
 
         return value.stringValue();
+    }
+
+    private record EmailValue(
+            @Email(message = "Email format is not valid.")
+            @Size(max = 255, message = "Email must not exceed 255 characters")
+            String value
+    ) {}
+
+    private void validateEmail(String email) {
+        Set<ConstraintViolation<EmailValue>> validationErrors = validator.validate(new EmailValue(email));
+
+        if (!validationErrors.isEmpty()) {
+            String message = validationErrors.iterator()
+                    .next()
+                    .getMessage();
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    message
+            );
+        }
     }
 
     private void validatePrimaryPhoneNumber(ContactRequest request) {
