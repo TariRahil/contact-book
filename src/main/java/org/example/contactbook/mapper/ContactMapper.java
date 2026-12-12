@@ -42,6 +42,7 @@ public class ContactMapper {
 
         return new ContactResponse(
                 contact.getId(),
+                contact.getDepartment(),
                 contact.getFirstName(),
                 contact.getLastName(),
                 contact.getEmail(),

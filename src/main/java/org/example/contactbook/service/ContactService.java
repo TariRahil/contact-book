@@ -26,6 +26,7 @@ import java.util.*;
  * Added by r.tari, contact-book, 11/22/2026
  */
 @Service
+@Transactional
 public class ContactService {
     private final ContactRepository contactRepository;
     private final ContactMapper contactMapper;
@@ -39,7 +40,8 @@ public class ContactService {
         this.validator = validator;
     }
 
-    public ContactResponse save(ContactRequest request) {
+    @Transactional
+    public ContactResponse create(ContactRequest request) {
         validatePrimaryPhoneNumber(request);
 
         Contact contact = contactMapper.toEntity(request);
@@ -49,7 +51,7 @@ public class ContactService {
         return contactMapper.toResponse(savedContact);
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public ContactResponse findById(Long id) {
         Contact contact = contactRepository.findById(id)
                 .orElseThrow(() ->
@@ -58,7 +60,7 @@ public class ContactService {
         return contactMapper.toResponse(contact);
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public List<ContactResponse> findAll() {
         return contactRepository.findAll()
                 .stream()
@@ -66,6 +68,7 @@ public class ContactService {
                 .toList();
     }
 
+    @Transactional
     public void deleteById(Long id) {
         Contact contact = contactRepository.findById(id)
                         .orElseThrow(() -> new ContactNotFoundException(id));
@@ -80,11 +83,7 @@ public class ContactService {
 
         validatePrimaryPhoneNumber(request);
 
-        contact.setFirstName(request.firstName());
-        contact.setLastName(request.lastName());
-        contact.setEmail(request.email());
-        contact.setFavorite(request.favorite());
-        contact.setNotes(request.notes());
+        contact.update(request);
 
         // Keep track of existing phone numbers
         Map<Long, PhoneNumber> existingPhoneNumber = new HashMap<>();
@@ -127,6 +126,7 @@ public class ContactService {
         return contactMapper.toResponse(contactRepository.save(contact));
     }
 
+    @Transactional
     public ContactResponse partialUpdate(Long id, JsonNode changes) {
         Contact contact = contactRepository.findById(id)
                 .orElseThrow(() -> new ContactNotFoundException(id));
@@ -142,6 +142,7 @@ public class ContactService {
         changes.properties().forEach(property -> {
             String field = property.getKey();
             if (!List.of(
+                    "department",
                     "firstName",
                     "lastName",
                     "email",
@@ -155,22 +156,26 @@ public class ContactService {
             }
         });
 
+        if (changes.has("department")) {
+            contact.updateDepartment(getOptionalString(changes, "department", 150));
+        }
+
         if (changes.has("firstName")) {
-            contact.setFirstName(getRequiredString(changes, "firstName", 100));
+            contact.updateFirstName(getRequiredString(changes, "firstName", 100));
         }
 
         if (changes.has("lastName")) {
-            contact.setLastName(getRequiredString(changes, "lastName", 100));
+            contact.updateLastName(getRequiredString(changes, "lastName", 100));
         }
 
         if (changes.has("email")) {
             String email = getRequiredString(changes, "email", 255);
-            validateEmail(email);
-            contact.setEmail(email);
+//            validateEmail(email);
+            contact.updateEmail(email);
         }
 
         if (changes.has("notes")) {
-            contact.setNotes(getOptionalString(changes, "notes", 2000));
+            contact.updateNotes(getOptionalString(changes, "notes", 2000));
         }
 
         if (changes.has("favorite")) {
@@ -183,7 +188,7 @@ public class ContactService {
                 );
             }
 
-            contact.setFavorite(value.booleanValue());
+            contact.updateFavorite(value.booleanValue());
         }
 
         return contactMapper.toResponse(contactRepository.save(contact));
