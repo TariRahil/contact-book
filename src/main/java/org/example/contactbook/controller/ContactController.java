@@ -27,7 +27,7 @@ public class ContactController {
     @ResponseStatus(HttpStatus.CREATED)
     public ContactResponse create(
             @Valid @RequestBody ContactRequest request) {
-        return contactService.save(request);
+        return contactService.create(request);
     }
 
     @GetMapping

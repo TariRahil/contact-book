@@ -10,6 +10,7 @@ import java.util.List;
  */
 public record ContactResponse(
         Long id,
+        String department,
         String firstName,
         String lastName,
         String email,
